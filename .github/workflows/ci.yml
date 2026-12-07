@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: pre-commit/action@v3.0.1
+        env:
+          # nbqa-black and black 26 disagree about blank lines between notebook cells, so
+          # the hook rewrites every notebook. Skip it until that is resolved upstream.
+          SKIP: nbqa-black
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # The tested modules only need the scientific stack (see tests/conftest.py), so skip
+      # the full project install with TensorFlow and PyTorch.
+      - run: >
+          uv run --no-project --python 3.13
+          --with pytest --with numpy --with scipy --with scikit-learn --with pandas
+          pytest tests

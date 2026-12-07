@@ -14,20 +14,34 @@ The official ``test`` set is left untouched so results stay comparable to other
 work on this benchmark. Running the script repeatedly is safe and deterministic:
 it always re-pools train + val first, so the split is a pure function of
 ``--seed`` and ``--val-frac``.
+
+Patients are assigned by hashing ``(seed, class, patient id)`` rather than with a
+library RNG, so the split is identical on every machine and library version. (An
+earlier version used scikit-learn's ``GroupShuffleSplit``, and the Colab and local
+copies of the data ended up with different splits.) After a split the script writes
+``split.json`` describing it, which ``download_data.py`` checks so an outdated split
+on Drive is redone, and it deletes the cached ``class_weights.json``, which depends
+on the training split.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import re
 import shutil
 from collections import Counter
 from pathlib import Path
 
-from sklearn.model_selection import GroupShuffleSplit
-
 CLASSES = ("NORMAL", "PNEUMONIA")
 DATA_DIR = Path(__file__).resolve().parent / "data"
+
+# Bump SPLIT_VERSION whenever the assignment logic changes, so existing data dirs re-split.
+SPLIT_VERSION = 2
+DEFAULT_SEED = 42
+DEFAULT_VAL_FRAC = 0.15
+MARKER = "split.json"
 
 # Patient/study identifier embedded in each filename. Grouping on these keeps
 # every image of a patient together. NORMAL ids keep the optional ``NORMALn-``
@@ -57,11 +71,34 @@ def gather_pool(data_dir: Path) -> dict[str, list[tuple[str, Path]]]:
     return pool
 
 
+def split_spec(seed: int = DEFAULT_SEED, val_frac: float = DEFAULT_VAL_FRAC) -> dict:
+    """The description written to (and compared against) ``split.json``."""
+    return {"version": SPLIT_VERSION, "seed": seed, "val_frac": val_frac}
+
+
+def split_is_current(
+    data_dir: Path, seed: int = DEFAULT_SEED, val_frac: float = DEFAULT_VAL_FRAC
+) -> bool:
+    """True if ``data_dir`` was split by this version of the script with these settings."""
+    marker = Path(data_dir) / MARKER
+    if not marker.exists():
+        return False
+    return json.loads(marker.read_text()) == split_spec(seed, val_frac)
+
+
+def _group_rank(seed: int, cls: str, group: str) -> str:
+    """A stable pseudo-random sort key for a patient, identical on every platform."""
+    return hashlib.sha256(f"{seed}:{cls}:{group}".encode()).hexdigest()
+
+
 def plan_split(
     pool: dict[str, list[tuple[str, Path]]], val_frac: float, seed: int
 ) -> dict[Path, tuple[str, str]]:
-    """Map each source path -> (target split, class). Patients never cross splits."""
-    splitter = GroupShuffleSplit(n_splits=1, test_size=val_frac, random_state=seed)
+    """Map each source path to (target split, class). Patients never cross splits.
+
+    Within each class, patients are ordered by a hash of (seed, class, id) and moved to
+    val in that order until val holds at least ``val_frac`` of the class's images.
+    """
     plan: dict[Path, tuple[str, str]] = {}
     for cls in CLASSES:
         entries = pool[cls]
@@ -69,16 +106,21 @@ def plan_split(
         if len({(cls, n) for n in names}) != len(names):
             dupes = [n for n, c in Counter(names).items() if c > 1]
             raise SystemExit(f"Duplicate filenames within {cls}: {dupes[:5]} ...")
-        groups = [patient_id(cls, name) for name in names]
-        train_idx, val_idx = next(splitter.split(entries, groups=groups))
-        for idx in train_idx:
-            plan[entries[idx][1]] = ("train", cls)
-        for idx in val_idx:
-            plan[entries[idx][1]] = ("val", cls)
+        by_group: dict[str, list[Path]] = {}
+        for name, path in entries:
+            by_group.setdefault(patient_id(cls, name), []).append(path)
+        target = round(val_frac * len(entries))
+        n_val = 0
+        for group in sorted(by_group, key=lambda g: _group_rank(seed, cls, g)):
+            split = "val" if n_val < target else "train"
+            for path in by_group[group]:
+                plan[path] = (split, cls)
+            if split == "val":
+                n_val += len(by_group[group])
     return plan
 
 
-def apply_plan(plan: dict[Path, tuple[str, str]], data_dir: Path) -> None:
+def apply_plan(plan: dict[Path, tuple[str, str]], data_dir: Path, spec: dict) -> None:
     for split in ("train", "val"):
         for cls in CLASSES:
             (data_dir / split / cls).mkdir(parents=True, exist_ok=True)
@@ -86,6 +128,9 @@ def apply_plan(plan: dict[Path, tuple[str, str]], data_dir: Path) -> None:
         dst = data_dir / split / cls / src.name
         if src.resolve() != dst.resolve():
             shutil.move(str(src), str(dst))
+    # the cached class weights describe the old training split
+    (data_dir / "class_weights.json").unlink(missing_ok=True)
+    (data_dir / MARKER).write_text(json.dumps(spec))
 
 
 def verify(plan: dict[Path, tuple[str, str]], pool_total: int) -> None:
@@ -122,8 +167,8 @@ def summarize(plan: dict[Path, tuple[str, str]], data_dir: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--val-frac", type=float, default=0.15)
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--val-frac", type=float, default=DEFAULT_VAL_FRAC)
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
     parser.add_argument(
         "--dry-run", action="store_true", help="Show the plan without moving files"
@@ -147,7 +192,7 @@ def main() -> None:
     print(f"Files to move: {moves}{' (dry run)' if args.dry_run else ''}\n")
 
     if not args.dry_run:
-        apply_plan(plan, args.data_dir)
+        apply_plan(plan, args.data_dir, split_spec(args.seed, args.val_frac))
     summarize(plan, args.data_dir)
 
 

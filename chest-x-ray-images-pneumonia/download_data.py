@@ -3,7 +3,8 @@
 Source: Kermany et al. (2018), Mendeley Data, DOI 10.17632/rscbjbr9sj.2 --
 ``ChestXRay2017.zip`` (~1.24 GB). Same data as the Kaggle mirror, from the original public
 host. Downloads (hash-verified), extracts, and runs split_data.py to build a stratified,
-patient-grouped validation split (the shipped 16-image val set is unusable).
+patient-grouped validation split (the shipped 16-image val set is unusable). If the data is
+already there but was split by an older version of split_data.py, it is re-split.
 
     uv run python chest-x-ray-images-pneumonia/download_data.py [--data-dir DIR]
 """
@@ -26,6 +27,17 @@ SUBDIR = "chest-x-ray-pneumonia"  # stable Drive/data subfolder
 READY = "train"  # its presence means "already prepared"
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+from split_data import split_is_current  # noqa: E402
+
+
+def _run_split(data_dir):
+    subprocess.run(
+        [sys.executable, str(HERE / "split_data.py"), "--data-dir", str(data_dir)],
+        check=True,
+    )
 
 
 def fetch(data_dir):
@@ -33,6 +45,11 @@ def fetch(data_dir):
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     if (data_dir / READY).exists():
+        if not split_is_current(data_dir):
+            print(
+                "[download_data] split is missing or outdated; re-splitting train/val"
+            )
+            _run_split(data_dir)
         return data_dir
 
     extracted = fetch_archive(URL, SHA256, data_dir, FNAME, kind="zip")
@@ -44,10 +61,7 @@ def fetch(data_dir):
         if src.is_dir() and not dst.exists():
             shutil.move(str(src), str(dst))
     strip_metadata(data_dir)
-    subprocess.run(
-        [sys.executable, str(HERE / "split_data.py"), "--data-dir", str(data_dir)],
-        check=True,
-    )
+    _run_split(data_dir)
     return data_dir
 
 

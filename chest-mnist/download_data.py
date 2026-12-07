@@ -5,9 +5,6 @@ is the multi-label sibling of PneumoniaMNIST: 28x28 grayscale chest X-rays with 
 multi-label target (one binary flag per finding, from the NIH ChestX-ray14 taxonomy). The
 splits are ``{train,val,test}_images`` (N x 28 x 28 uint8) and ``_labels`` (N x 14 uint8).
 
-The SHA-256 is left unpinned; pooch prints the computed hash on first download, so paste it
-into ``SHA256`` to enable verification.
-
     uv run python chest-mnist/download_data.py [--data-dir DIR]
 """
 
@@ -17,7 +14,7 @@ from pathlib import Path
 from visualization.datasets import fetch_file
 
 URL = "https://zenodo.org/records/10519652/files/chestmnist.npz"
-SHA256 = None  # paste the hash pooch prints on first download
+SHA256 = "12c11b8956805ea3151f0ce7b4e64e634d4f5fce87fe72b7e084ebe5a48d33df"
 FNAME = "chestmnist.npz"
 SUBDIR = "chest-mnist"
 READY = FNAME

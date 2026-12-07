@@ -11,6 +11,19 @@ A handful of personal deep-learning and computer-vision studies, spanning CNNs, 
 | [mnist](mnist/) | Handwritten digits | CNN fundamentals warm-up. |
 | [cifar-10](cifar-10/) | 10-class natural images | CNNs on color images plus augmentation. |
 
+## Results
+
+Pneumonia detection on the full-resolution chest X-rays (official test set of 624 images, 62.5% pneumonia). Each model picks its decision threshold on the validation set and only applies it to test; "tuned" is the max-F1 threshold.
+
+| Model | Test AUC | Acc @0.5 | Recall @0.5 | Acc (tuned) | Recall (tuned) | Missed pneumonia (tuned) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [CNN from scratch, 28x28](chest-x-ray-images-pneumonia/04_gap.ipynb) | | 0.609 | 0.377 | 0.756 | 0.974 | 10 of 390 |
+| [CNN + transformer, 150x150](chest-x-ray-images-pneumonia/05_attention.ipynb) | | 0.861 | 0.913 | 0.772 | 0.982 | 7 of 390 |
+| [DenseNet-121, fine-tuned](chest-x-ray-images-pneumonia/06_densenet121_transferring.ipynb) | | 0.901 | 0.967 | 0.825 | 0.995 | 2 of 390 |
+| [DenseNet-121 + EfficientNetV2-B0 ensemble, TTA, calibrated](chest-x-ray-images-pneumonia/07_ensemble.ipynb) | **0.968** | | | | | |
+
+Blank cells were not saved in the last runs; the notebooks now record every number (plus a bootstrap 95% CI on AUC) through `record_results`, and the next run fills them in. Transfer learning is the clear winner on about 4.4k training images, and validation AUC is about 0.99 for the three higher-resolution models. See the chest study's [writeup](chest-x-ray-images-pneumonia/WRITEUP.md) for how a broken evaluation setup hid all of this at first.
+
 ### Scaffolds (new, to build out on Colab)
 
 | Study | Task | Highlights |
@@ -39,6 +52,16 @@ See each study's README for its specific data source.
 ## Installation
 
 You need a Python version compatible with [pyproject.toml](pyproject.toml) and [uv](https://docs.astral.sh/uv/). Run `uv sync` to install the dependencies, which also installs the shared `visualization` package in editable mode so the notebooks can `import visualization`.
+
+## Tests
+
+The shared helpers (results recording, calibration, the patient-grouped split) have unit tests that need only the scientific stack, not TensorFlow:
+
+```bash
+uv run --no-project --with pytest --with numpy --with scipy --with scikit-learn --with pandas pytest tests
+```
+
+CI runs these and the pre-commit hooks on every push and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 ## License
 

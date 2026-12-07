@@ -2,13 +2,24 @@
 
 The same normal vs. pneumonia task on the MedMNIST PneumoniaMNIST subset: center-cropped, intensity-normalized 28x28 grayscale images with a real validation split of about 520 images. It "just works" where the full-resolution study struggled, which is itself instructive (see the chest study's [WRITEUP.md](../chest-x-ray-images-pneumonia/WRITEUP.md)).
 
+## Labels
+
+| Label | Class |
+| --- | --- |
+| 0 | Normal |
+| 1 | Pneumonia |
+
+![Normal vs. pneumonia samples at 28x28](images/samples.png)
+
+At 28x28 most of the fine texture is gone, and what is left is mainly overall lung brightness and haziness. Compare with the [full-resolution samples](../chest-x-ray-images-pneumonia/README.md#labels).
+
 ## Notebooks
 
 | Notebook | Approach |
 | --- | --- |
 | [01_adam](01_adam.ipynb) | Small dense and CNN nets trained with Adam |
 | [02_adamw](02_adamw.ipynb) | The same, with AdamW (decoupled weight decay) |
-| [03_small_cnn](03_small_cnn.ipynb) | A from-scratch CNN with val-AUC selection, threshold tuning, and Grad-CAM (mirrors chest [06](../chest-x-ray-images-pneumonia/06_mobilenetv2_transferring.ipynb)) |
+| [03_small_cnn](03_small_cnn.ipynb) | A from-scratch CNN with val-AUC selection, threshold tuning, and Grad-CAM (mirrors chest [06](../chest-x-ray-images-pneumonia/06_densenet121_transferring.ipynb)) |
 | [04_ensemble](04_ensemble.ipynb) | A two-CNN ensemble with test-time augmentation, calibration, balanced and clinical operating points, and Grad-CAM (mirrors chest [07](../chest-x-ray-images-pneumonia/07_ensemble.ipynb)) |
 
 ## Concepts covered

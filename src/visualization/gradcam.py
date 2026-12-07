@@ -1,6 +1,6 @@
 """Grad-CAM heatmaps, shared across the notebooks.
 
-Works for two model shapes, as long as the model is a linear stack of layers:
+By default it works for two model shapes, as long as the model is a linear stack of layers:
 
 * a **flat CNN** (the model's own conv layers, as in the small-CNN notebooks), where the
   feature map is the last convolutional layer, and
@@ -12,6 +12,10 @@ and including the feature layer) and a head model (everything after). Because th
 model includes the model's own input preprocessing (a ``Rescaling`` layer, or an
 applications ``preprocess_input`` folded in as ops), you feed it raw ``[0, 255]`` images;
 no external preprocessing is needed.
+
+For a model with branches (residual connections, as in the CNN+transformer hybrid), the
+linear re-call does not apply. Pass ``layer_name`` instead, and the heatmap is taken at that
+layer through the model's own functional graph.
 """
 
 from __future__ import annotations
@@ -50,19 +54,28 @@ def _split_at_feature_map(model):
     return feature_model, head_model
 
 
-def gradcam_heatmaps(model, images):
+def gradcam_heatmaps(model, images, layer_name=None):
     """Return ``(heatmaps, scores)`` for a batch of raw ``[0, 255]`` images.
 
     ``heatmaps`` is ``(N, h, w)`` normalized to 0..1 at the feature-map resolution;
     ``scores`` is the ``(N,)`` sigmoid output. Resize the heatmaps to the image size for
-    display.
+    display. ``layer_name`` picks the feature layer explicitly and is required for models
+    that are not a linear stack (see the module docstring).
     """
-    feature_model, head_model = _split_at_feature_map(model)
     x = tf.cast(images, tf.float32)
-    with tf.GradientTape() as tape:
-        conv = feature_model(x)
-        tape.watch(conv)
-        score = head_model(conv)[:, 0]
+    if layer_name is not None:
+        grad_model = tf.keras.Model(
+            model.inputs, [model.get_layer(layer_name).output, model.outputs[0]]
+        )
+        with tf.GradientTape() as tape:
+            conv, out = grad_model(x, training=False)
+            score = out[:, 0]
+    else:
+        feature_model, head_model = _split_at_feature_map(model)
+        with tf.GradientTape() as tape:
+            conv = feature_model(x)
+            tape.watch(conv)
+            score = head_model(conv)[:, 0]
     grads = tape.gradient(score, conv)
     weights = tf.reduce_mean(grads, axis=(1, 2), keepdims=True)  # GAP over spatial dims
     cam = tf.nn.relu(tf.reduce_sum(weights * conv, axis=-1))
@@ -70,12 +83,22 @@ def gradcam_heatmaps(model, images):
     return cam.numpy(), score.numpy()
 
 
-def show_gradcam(image, model, class_name="pneumonia", true_label=None, title=None):
+def show_gradcam(
+    image,
+    model,
+    class_name="pneumonia",
+    true_label=None,
+    title=None,
+    layer_name=None,
+    save_path=None,
+):
     """Render a single Grad-CAM graphic: the image beside its heatmap overlay.
 
-    ``image`` is a single ``(H, W, C)`` raw image. Returns the predicted score.
+    ``image`` is a single ``(H, W, C)`` raw image. ``layer_name`` is passed through to
+    :func:`gradcam_heatmaps`. When ``save_path`` is given the figure is also written there
+    (for the README). Returns the predicted score.
     """
-    cam, score = gradcam_heatmaps(model, image[None])
+    cam, score = gradcam_heatmaps(model, image[None], layer_name=layer_name)
     h, w = image.shape[:2]
     heat = tf.image.resize(cam[0][..., None], (h, w)).numpy()[..., 0]
 
@@ -96,5 +119,7 @@ def show_gradcam(image, model, class_name="pneumonia", true_label=None, title=No
     if title:
         fig.suptitle(title)
     plt.tight_layout()
+    if save_path is not None:
+        fig.savefig(save_path, dpi=110, bbox_inches="tight")
     plt.show()
     return score[0]

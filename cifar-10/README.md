@@ -2,6 +2,20 @@
 
 Multi-class classification of 32x32 natural images across 10 classes, a step up from MNIST in difficulty (color, texture, intra-class variation).
 
+## Labels
+
+| Label | Class | Label | Class |
+| --- | --- | --- | --- |
+| 0 | Airplane | 5 | Dog |
+| 1 | Automobile | 6 | Frog |
+| 2 | Bird | 7 | Horse |
+| 3 | Cat | 8 | Ship |
+| 4 | Deer | 9 | Truck |
+
+The classes are balanced, with 5k training and 1k test images each.
+
+![CIFAR-10 samples per class](images/samples.png)
+
 ## Notebook
 
 - [notebook.ipynb](notebook.ipynb): CNN classifier.

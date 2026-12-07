@@ -2,6 +2,16 @@
 
 A first semantic-segmentation study: predict a class for every pixel rather than one label per image. Uses the Oxford-IIIT Pet trimaps (foreground, background, boundary) and a small U-Net. This is a scaffold with the data pipeline, a baseline model, and a short training loop; tuning and proper metrics are the next steps.
 
+## Labels
+
+Labels here are per pixel, not per image. The raw trimap values are 1, 2, 3; the notebook subtracts 1 so they become class indices:
+
+| Trimap value | Class index | Meaning |
+| --- | --- | --- |
+| 1 | 0 | Pet (foreground) |
+| 2 | 1 | Background |
+| 3 | 2 | Boundary (the uncertain band around the pet's outline) |
+
 ## Notebook
 
 - [notebook.ipynb](notebook.ipynb): image/mask pipeline, a small U-Net, and a baseline training run.

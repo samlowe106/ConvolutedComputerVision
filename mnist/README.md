@@ -2,6 +2,12 @@
 
 Multi-class classification of handwritten digits, the canonical warm-up. A small CNN on the 28x28 MNIST digits.
 
+## Labels
+
+Labels 0 through 9 are the digits themselves, with roughly 6k training images per class.
+
+![MNIST samples per digit](images/samples.png)
+
 ## Notebook
 
 - [notebook.ipynb](notebook.ipynb): CNN classifier.
