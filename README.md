@@ -13,16 +13,16 @@ A handful of personal deep-learning and computer-vision studies, spanning CNNs, 
 
 ## Results
 
-Pneumonia detection on the full-resolution chest X-rays (official test set of 624 images, 62.5% pneumonia). Each model picks its decision threshold on the validation set and only applies it to test; "tuned" is the max-F1 threshold.
+Pneumonia detection on the full-resolution chest X-rays (official test set of 624 images, 62.5% pneumonia). All four models were trained on the same hash-based patient split. Each picks its decision threshold on validation and only applies it to test: "tuned" is the max-F1 threshold for 04 to 06 and the "sensitivity >= 0.95 on val" operating point for 07.
 
-| Model | Test AUC | Acc @0.5 | Recall @0.5 | Acc (tuned) | Recall (tuned) | Missed pneumonia (tuned) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [CNN from scratch, 28x28](chest-x-ray-images-pneumonia/04_gap.ipynb) | | 0.609 | 0.377 | 0.756 | 0.974 | 10 of 390 |
-| [CNN + transformer, 150x150](chest-x-ray-images-pneumonia/05_attention.ipynb) | | 0.861 | 0.913 | 0.772 | 0.982 | 7 of 390 |
-| [DenseNet-121, fine-tuned](chest-x-ray-images-pneumonia/06_densenet121_transferring.ipynb) | | 0.901 | 0.967 | 0.825 | 0.995 | 2 of 390 |
-| [DenseNet-121 + EfficientNetV2-B0 ensemble, TTA, calibrated](chest-x-ray-images-pneumonia/07_ensemble.ipynb) | **0.968** | | | | | |
+| Model | Test AUC (95% CI) | Acc @0.5 | Recall @0.5 | Acc (tuned) | Recall (tuned) | Specificity (tuned) | Missed pneumonia (tuned) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [CNN from scratch, 150x150](chest-x-ray-images-pneumonia/04_gap.ipynb) | 0.917 (0.894 to 0.938) | 0.688 | 0.510 | 0.809 | 0.962 | 0.556 | 15 of 390 |
+| [CNN + transformer, 150x150, Platt-calibrated](chest-x-ray-images-pneumonia/05_attention.ipynb) | 0.944 (0.926 to 0.960) | 0.796 | 0.982 | 0.787 | 0.992 | 0.444 | 3 of 390 |
+| [DenseNet-121, fine-tuned](chest-x-ray-images-pneumonia/06_densenet121_transferring.ipynb) | 0.957 (0.938 to 0.972) | 0.904 | 0.979 | 0.830 | 0.990 | 0.564 | 4 of 390 |
+| [DenseNet-121 + EfficientNetV2-B0 ensemble, TTA, calibrated](chest-x-ray-images-pneumonia/07_ensemble.ipynb) | **0.970** (0.956 to 0.982) | 0.840 | 0.992 | **0.913** | 0.959 | **0.838** | 16 of 390 |
 
-Blank cells were not saved in the last runs; the notebooks now record every number (plus a bootstrap 95% CI on AUC) through `record_results`, and the next run fills them in. Transfer learning is the clear winner on about 4.4k training images, and validation AUC is about 0.99 for the three higher-resolution models. See the chest study's [writeup](chest-x-ray-images-pneumonia/WRITEUP.md) for how a broken evaluation setup hid all of this at first.
+Pretrained backbones win on about 4.4k training images, and the ensemble ranks best. Its sensitivity-targeted threshold trades 12 more missed cases for 64 fewer false alarms than 06; at its calibrated 0.5 point it misses 3. Validation AUC is about 0.99 for 05 to 07 against 0.95 for 04, so the test set (a different class balance and draw) costs every model a few points. See the chest study's [writeup](chest-x-ray-images-pneumonia/WRITEUP.md) for how a broken evaluation setup hid all of this at first.
 
 ### Scaffolds (new, to build out on Colab)
 

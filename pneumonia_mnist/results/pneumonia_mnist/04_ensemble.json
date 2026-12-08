@@ -1,0 +1,45 @@
+{
+  "name": "04_ensemble",
+  "approach": "Two-CNN ensemble, TTA, temperature-scaled",
+  "threshold_rule": "sensitivity >= 0.95 on val",
+  "n_test": 624,
+  "auc": 0.9650723208415516,
+  "auc_ci95": [
+    0.950904984056871,
+    0.9781289157735291
+  ],
+  "at_0.5": {
+    "threshold": 0.5,
+    "accuracy": 0.9022435897435898,
+    "sensitivity": 0.9384615384615385,
+    "specificity": 0.8418803418803419,
+    "precision": 0.9081885856079405,
+    "tp": 366,
+    "tn": 197,
+    "fp": 37,
+    "fn": 24
+  },
+  "at_threshold": {
+    "threshold": 0.3734888732433319,
+    "accuracy": 0.9006410256410257,
+    "sensitivity": 0.9564102564102565,
+    "specificity": 0.8076923076923077,
+    "precision": 0.8923444976076556,
+    "tp": 373,
+    "tn": 189,
+    "fp": 45,
+    "fn": 17
+  },
+  "temperature": 0.6183060756069948,
+  "balanced": {
+    "threshold": 0.6427076458930969,
+    "accuracy": 0.9102564102564102,
+    "sensitivity": 0.9205128205128205,
+    "specificity": 0.8931623931623932,
+    "precision": 0.9348958333333334,
+    "tp": 359,
+    "tn": 209,
+    "fp": 25,
+    "fn": 31
+  }
+}

@@ -9,7 +9,7 @@ The full-resolution chest X-ray models were never fundamentally worse learners t
 1. The shipped **validation set was 16 images** (8 NORMAL, 8 PNEUMONIA), so `val_loss` was pure noise and the "best model" checkpoint was effectively random.
 2. One copy of the class-weight helper was **inverted**, up-weighting the majority class and pushing models to predict "pneumonia" for everything.
 
-`pneumonia_mnist` "just worked" mostly because MedMNIST ships a real validation split of about 520 images and pre-curated images, not because the task is easier. With the evaluation fixed, the same architectures reach 0.99 validation AUC, and a pretrained ensemble reaches 0.968 test AUC.
+`pneumonia_mnist` "just worked" mostly because MedMNIST ships a real validation split of about 520 images and pre-curated images, not because the task is easier. With the evaluation fixed, the same architectures reach 0.99 validation AUC, and a pretrained ensemble reaches 0.970 test AUC.
 
 ## Symptom
 
@@ -103,12 +103,12 @@ Same images conceptually, very different conditions:
 - **Grad-CAM**: [06](06_densenet121_transferring.ipynb) and [07](07_ensemble.ipynb) show where the DenseNet looks, and [05](05_attention.ipynb) does the same for the CNN+transformer, taken at the last conv layer before the tokens enter the transformer.
 - **Recorded results**: notebooks 04 to 07 save their test metrics, with a bootstrap 95% CI on AUC, through `record_results`, and 07 builds its comparison table from those files instead of hand-copied numbers.
 
-Split after the change to hash-based assignment: rerun to fill in. The split from the old `GroupShuffleSplit` version, for reference (`seed=42`, `val-frac=0.15`, local copy):
+Split after the change to hash-based assignment (`seed=42`, `val-frac=0.15`), identical on Colab and locally:
 
 | split | NORMAL | PNEUMONIA | total | % pneumonia |
 | --- | ---: | ---: | ---: | ---: |
-| train | 1,146 | 3,296 | 4,442 | 74.2% |
-| val | 203 | 587 | 790 | 74.3% |
+| train | 1,147 | 3,301 | 4,448 | 74.2% |
+| val | 202 | 582 | 784 | 74.2% |
 | test | 234 | 390 | 624 | 62.5% |
 
 Reproduce (idempotent, since it always re-pools train and val first):
@@ -130,35 +130,34 @@ The notebooks walk a progression of approaches to the same binary task, each bui
 | [02_resizing](02_resizing.ipynb) | 28x28 | CNN from scratch on downsampled images | shrink to the MedMNIST size |
 | [02_vgg19_transferring](02_vgg19_transferring.ipynb) | 150x150 | transfer ImageNet VGG19 conv weights | borrow natural-image features |
 | [03_mnist_transferring_and_resizing](03_mnist_transferring_and_resizing.ipynb) | 28x28 | transfer conv weights from our PneumoniaMNIST net (13 iterations) | combine resizing and transfer |
-| [04_gap](04_gap.ipynb) | 28x28 | best model of 03 with a `GlobalAveragePooling2D` head | kill the dense-head parameter explosion |
+| [04_gap](04_gap.ipynb) | 150x150 | CNN from scratch with a `GlobalAveragePooling2D` head, no transfer | kill the dense-head parameter explosion |
 | [05_attention](05_attention.ipynb) | 150x150 | hybrid CNN backbone feeding a transformer encoder over the feature-map tokens | add self-attention without a data-hungry pure ViT |
 | [06_densenet121_transferring](06_densenet121_transferring.ipynb) | 224x224 | DenseNet-121 (ImageNet), frozen then fine-tuned | a strong pretrained backbone (CheXNet-style) |
 | [07_ensemble](07_ensemble.ipynb) | 224x224 | DenseNet-121 and EfficientNetV2-B0 ensemble with TTA, calibration, and Grad-CAM | what a deployable screening aid needs |
 
 ## Results
 
-Test-set numbers from the last Colab runs (on the old Colab split, 4,461/771). "Tuned" is the max-F1 threshold chosen on validation.
+Test-set numbers from the Colab runs of 2026-12-08, all on the hash-based split above. "Tuned" is the threshold chosen on validation: max F1 for 04 to 06 (on Platt-calibrated scores for 05), and the smallest threshold reaching sensitivity >= 0.95 on validation for 07.
 
-| Notebook | Val AUC | Acc @0.5 | Recall @0.5 | FN @0.5 | Tuned threshold | Acc (tuned) | Recall (tuned) | FN (tuned) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 04_gap | | 0.609 | 0.377 | 243 | 0.028 | 0.756 | 0.974 | 10 |
-| 05_attention | 0.989 | 0.861 | 0.913 | 34 | 0.033 | 0.772 | 0.982 | 7 |
-| 06_densenet121 | 0.994 | 0.901 | 0.967 | 13 | 0.064 | 0.825 | 0.995 | 2 |
-| 07_ensemble | 0.997 / 0.996 (members) | | | | | | | |
+| Notebook | Val AUC | Test AUC (95% CI) | Acc @0.5 | Recall @0.5 | FN @0.5 | Tuned threshold | Acc (tuned) | Recall (tuned) | Specificity (tuned) | FN (tuned) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 04_gap | 0.947 | 0.917 (0.894 to 0.938) | 0.688 | 0.510 | 191 | 0.032 | 0.809 | 0.962 | 0.556 | 15 |
+| 05_attention | 0.994 | 0.944 (0.926 to 0.960) | 0.796 | 0.982 | 7 | 0.370 | 0.787 | 0.992 | 0.444 | 3 |
+| 06_densenet121 | 0.992 | 0.957 (0.938 to 0.972) | 0.904 | 0.979 | 8 | 0.092 | 0.830 | 0.990 | 0.564 | 4 |
+| 07_ensemble | 0.997 / 0.995 (members) | 0.970 (0.956 to 0.982) | 0.840 | 0.992 | 3 | 0.876 | 0.913 | 0.959 | 0.838 | 16 |
 
-The 07 ensemble reaches **0.968 test AUC** (members 0.967 and 0.967); its operating-point results were not saved in the last run.
+The 07 members alone reach 0.969 (DenseNet-121) and 0.966 (EfficientNetV2-B0) test AUC. Temperature scaling fit T = 0.78. The 05 Platt fit is a = 1.03, b = 2.57: the slope is about 1, so the class weighting mostly shifted scores rather than over- or under-confident ones, which is the case temperature scaling cannot fix.
 
 Two takeaways from the arc:
 
-- **Resolution is the quiet ceiling.** The 28x28 lineage (02_resizing, 03, 04_gap) exists only to reuse the PneumoniaMNIST transfer, but pneumonia signs barely survive that downsampling. The higher-resolution notebooks (05, 06, 07) give the model something to actually see.
-- **On about 4.4k images, borrowed features beat learned-from-scratch ones.** A from-scratch net, CNN or transformer, is fighting the data budget; transferring from a large source (ImageNet, or ideally a chest-X-ray-pretrained net) is the highest-leverage move.
+- **Resolution is the quiet ceiling.** The 28x28 lineage (02_resizing, 03) exists only to reuse the PneumoniaMNIST transfer, but pneumonia signs barely survive that downsampling.
+- **On about 4.4k images, borrowed features beat learned-from-scratch ones.** At the same 150x150 resolution, the from-scratch CNN (04, 0.917) and CNN+transformer (05, 0.944) trail the pretrained DenseNet (06, 0.957), and the two-backbone ensemble (07, 0.970) is best. A from-scratch net is fighting the data budget; transferring from a large source (ImageNet, or ideally a chest-X-ray-pretrained net) is the highest-leverage move.
 
-A gap remains between validation AUC (about 0.99) and test AUC (about 0.97) for every model. The official test set is a different draw with a different class balance (62.5% pneumonia against 74%), which is also why every tuned threshold sits far from 0.5 and why 07 calibrates before choosing one.
+A gap remains between validation AUC and test AUC for every model: 0.99 against 0.94 to 0.97 for 05 to 07, and 0.95 against 0.92 for 04. The official test set is a different draw with a different class balance (62.5% pneumonia against 74%), which is also why every tuned threshold sits far from 0.5 and why 07 calibrates before choosing one.
 
 ## Remaining next steps
 
-1. Rerun 04 to 07 on the new hash-based split so all results share one validation set, then fill in the split table and results above from `load_results`.
-2. Test on an external chest X-ray dataset to measure how much of the test score survives a different hospital and scanner.
+1. Test on an external chest X-ray dataset to measure how much of the test score survives a different hospital and scanner.
 
 ## Why `GlobalAveragePooling2D` beats `Flatten` into `Dense`
 

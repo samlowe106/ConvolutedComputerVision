@@ -1,0 +1,37 @@
+{
+  "name": "05_attention",
+  "approach": "Hybrid CNN + transformer encoder, Platt-calibrated",
+  "threshold_rule": "max F1 on val",
+  "n_test": 624,
+  "auc": 0.9443348674117905,
+  "auc_ci95": [
+    0.9264996426099935,
+    0.9600582065611108
+  ],
+  "at_0.5": {
+    "threshold": 0.5,
+    "accuracy": 0.7964743589743589,
+    "sensitivity": 0.982051282051282,
+    "specificity": 0.48717948717948717,
+    "precision": 0.7614314115308151,
+    "tp": 383,
+    "tn": 114,
+    "fp": 120,
+    "fn": 7
+  },
+  "at_threshold": {
+    "threshold": 0.3696784823306131,
+    "accuracy": 0.7868589743589743,
+    "sensitivity": 0.9923076923076923,
+    "specificity": 0.4444444444444444,
+    "precision": 0.7485493230174082,
+    "tp": 387,
+    "tn": 104,
+    "fp": 130,
+    "fn": 3
+  },
+  "platt": [
+    1.0347903434453292,
+    2.568528597944962
+  ]
+}

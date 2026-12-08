@@ -6,8 +6,8 @@ Binary classification of normal vs. pneumonia on the full-resolution Kermany ped
 
 | Label | Class | Train | Val | Test |
 | --- | --- | ---: | ---: | ---: |
-| 0 | Normal | 1,146 | 203 | 234 |
-| 1 | Pneumonia | 3,296 | 587 | 390 |
+| 0 | Normal | 1,147 | 202 | 234 |
+| 1 | Pneumonia | 3,301 | 582 | 390 |
 
 ![Normal vs. pneumonia samples](images/samples.png)
 
@@ -26,11 +26,11 @@ Pneumonia shows up as hazy, patchy opacity over the lung fields, where a normal 
 | [06_densenet121_transferring](06_densenet121_transferring.ipynb) | Pretrained backbone (DenseNet-121, CheXNet-style), frozen then fine-tuned, with Grad-CAM |
 | [07_ensemble](07_ensemble.ipynb) | Backbone ensemble with TTA, calibration, a clinical operating point, and Grad-CAM |
 
-The hybrid CNN+transformer from [05_attention](05_attention.ipynb), with its decision threshold tuned for F1 on the validation set and then applied to the test set, catches 383 of 390 pneumonia cases (recall 0.982) at the cost of 135 false alarms on normal films:
+Grad-CAM on the hybrid CNN+transformer from [05_attention](05_attention.ipynb) (test AUC 0.944) for its most confident pneumonia case. The heat sits mostly along the lateral chest wall and lung edges rather than in the central lung fields, which is worth keeping in mind next to the shortcut-learning concerns in the [writeup](WRITEUP.md):
 
-![05_attention test confusion matrix](images/05_attention_confusion_matrix.png)
+![05_attention Grad-CAM](images/05_attention_gradcam.png)
 
-Evaluation is shared across them: deterministic val/test loaders, `val_auc`-based selection with early stopping, F1 and sensitivity-tuned decision thresholds, and the `visualization` helpers. Notebooks 04 to 07 save their test metrics with `record_results` to `<checkpoints>/results/chest-x-ray-images-pneumonia/`, and 07 builds its comparison table from those files. The Grad-CAM figures are saved to `<checkpoints>/figures/`; copy them into [images/](images/) to use them here. See the [top-level README](../README.md#results) for the results table.
+Evaluation is shared across them: deterministic val/test loaders, `val_auc`-based selection with early stopping, F1 and sensitivity-tuned decision thresholds, and the `visualization` helpers. Notebooks 04 to 07 save their test metrics with `record_results` to `<checkpoints>/results/chest-x-ray-images-pneumonia/`, and 07 builds its comparison table from those files. The Grad-CAM figures are saved to `<checkpoints>/figures/`; the latest run's copies are in [figures/](figures/) and its result files in [results/](results/chest-x-ray-images-pneumonia/). See the [top-level README](../README.md#results) for the results table.
 
 ## Concepts covered
 
